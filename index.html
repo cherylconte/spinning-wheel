@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customizable Number Spinner with Color Grid</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    background: #f0f0f0;
+  }
+  #controls {
+    padding: 15px;
+    background: white;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    justify-content: center;
+    align-items: flex-end;
+  }
+  #controls div {
+    display: flex;
+    flex-direction: column;
+    min-width: 100px;
+  }
+  label {
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  input[type=number] {
+    padding: 5px;
+    font-size: 1rem;
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 1rem;
+    border: none;
+    background: #0077cc;
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover { background: #005fa3; }
+  #color-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+  }
+  .color-swatch {
+    width: 25px;
+    height: 25px;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 2px solid #ccc;
+    box-sizing: border-box;
+    position: relative;
+  }
+  .color-swatch span {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: #fff;
+    color: red;
+    font-weight: bold;
+    font-size: 12px;
+    border-radius: 50%;
+    padding: 0 2px;
+    cursor: pointer;
+  }
+  #spinner-container {
+    position: relative;
+    margin: 20px auto;
+    width: 500px;
+    height: 500px;
+  }
+  #spinner {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    transition: transform 4s cubic-bezier(0.25, 1, 0.25, 1);
+    position: relative;
+    z-index: 1; /* below arrow */
+  }
+  #arrow {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 40px;
+    color: red;
+    z-index: 10; /* above spinner */
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="controls">
+  <div>
+    <label for="minNumber">Min Number:</label>
+    <input type="number" id="minNumber" value="0">
+  </div>
+  <div>
+    <label for="maxNumber">Max Number:</label>
+    <input type="number" id="maxNumber" value="9">
+  </div>
+  <div>
+    <label for="fontSize">Font Size (px):</label>
+    <input type="number" id="fontSize" value="24" min="10" max="60">
+  </div>
+  <div>
+    <label>Colors:</label>
+    <input type="color" id="newColor">
+    <button id="addColorBtn">Add Color</button>
+    <div id="color-grid"></div>
+  </div>
+  <button id="buildBtn">Build Spinner</button>
+</div>
+
+<div id="spinner-container">
+  <div id="arrow">▼</div>
+  <canvas id="spinner"></canvas>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("spinner");
+  const ctx = canvas.getContext("2d");
+  const buildBtn = document.getElementById("buildBtn");
+  const addColorBtn = document.getElementById("addColorBtn");
+  const newColorInput = document.getElementById("newColor");
+  const colorGrid = document.getElementById("color-grid");
+
+  let numbers = [];
+  let angle = 0;
+  let spinning = false;
+  let colors = ['#ff6666','#66ccff','#99ff99','#ffcc66']; // default
+
+  canvas.width = 500;
+  canvas.height = 500;
+
+  function updateColorGrid() {
+    colorGrid.innerHTML = '';
+    colors.forEach((c, i) => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch';
+      swatch.style.background = c;
+      const remove = document.createElement('span');
+      remove.textContent = '×';
+      remove.addEventListener('click', e => {
+        e.stopPropagation();
+        colors.splice(i,1);
+        updateColorGrid();
+      });
+      swatch.appendChild(remove);
+      colorGrid.appendChild(swatch);
+    });
+  }
+
+  addColorBtn.addEventListener('click', () => {
+    colors.push(newColorInput.value);
+    updateColorGrid();
+  });
+
+  function buildSpinner() {
+    const min = parseInt(document.getElementById("minNumber").value);
+    const max = parseInt(document.getElementById("maxNumber").value);
+    const fontSize = parseInt(document.getElementById("fontSize").value);
+
+    numbers = [];
+    for (let i = min; i <= max; i++) numbers.push(i);
+
+    drawSpinner(fontSize);
+  }
+
+  function drawSpinner(fontSize) {
+    const radius = canvas.width / 2;
+    const sliceAngle = (2 * Math.PI) / numbers.length;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    numbers.forEach((num, i) => {
+      const startAngle = i * sliceAngle;
+      const endAngle = (i + 1) * sliceAngle;
+
+      // slice
+      ctx.beginPath();
+      ctx.moveTo(radius, radius);
+      ctx.arc(radius, radius, radius, startAngle, endAngle);
+      ctx.closePath();
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+      ctx.stroke();
+
+      // text
+      ctx.save();
+      ctx.translate(radius, radius);
+      ctx.rotate(startAngle + sliceAngle / 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#000";
+      ctx.font = `bold ${fontSize}px Arial`;
+      ctx.fillText(num, radius - 10, 10);
+      ctx.restore();
+    });
+  }
+
+  function spin() {
+    if (spinning) return;
+    spinning = true;
+    const extraRotations = Math.floor(Math.random() * 3) + 5;
+    const targetAngle = angle + extraRotations * 2 * Math.PI + Math.random() * 2 * Math.PI;
+    canvas.style.transition = 'transform 4s cubic-bezier(0.25, 1, 0.25, 1)';
+    canvas.style.transform = `rotate(${targetAngle}rad)`;
+    setTimeout(() => {
+      spinning = false;
+      angle = targetAngle % (2 * Math.PI);
+    }, 4200);
+  }
+
+  buildBtn.addEventListener("click", buildSpinner);
+  canvas.addEventListener("pointerdown", spin);
+
+  updateColorGrid();
+  buildSpinner();
+})();
+</script>
+
+</body>
+</html>
